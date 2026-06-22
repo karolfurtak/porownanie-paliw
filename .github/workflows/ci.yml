@@ -1,0 +1,107 @@
+name: CI + Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # ── 1. Testy jakości ─────────────────────────────────────────────────────────
+  test:
+    name: Testy danych i kodu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Konfiguracja Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Instalacja zależności generatora
+        run: pip install matplotlib numpy scipy openpyxl --quiet
+
+      - name: Składnia Pythona (_gen_porownanie_paliw.py)
+        run: python3 -m py_compile _gen_porownanie_paliw.py
+
+      - name: index.html — rozmiar ≥ 500 kB
+        run: |
+          SIZE=$(stat -c%s index.html)
+          echo "index.html: ${SIZE} B"
+          [ "$SIZE" -ge 500000 ] || { echo "BŁĄD: plik za mały (${SIZE} B)" >&2; exit 1; }
+
+      - name: CSVy hamowni obecne i niepuste
+        run: |
+          MISS=0
+          for F in ON "ON+H2" "ON+LPG" OR "OR+H2" "OR+LPG"; do
+            FILE="dane_zrodlowe/Lab_2/Pliki z hamowni/csv/${F}.csv"
+            [ -s "$FILE" ] || { echo "BRAK: $FILE" >&2; MISS=1; }
+          done
+          [ $MISS -eq 0 ] && echo "Hamownia CSVy OK"
+          exit $MISS
+
+      - name: MultiEcuScan ON — 5 punktów obciążenia
+        run: |
+          MISS=0
+          for OBC in 0Nm 20Nm 40Nm 60Nm 80Nm; do
+            FILE="dane_zrodlowe/Lab_2/Pliki z MultiEcuScan/ON/ON-${OBC}.csv"
+            [ -s "$FILE" ] || { echo "BRAK: $FILE" >&2; MISS=1; }
+          done
+          [ $MISS -eq 0 ] && echo "MultiEcuScan ON OK"
+          exit $MISS
+
+      - name: AVL ciekłe — ≥ 10 plików TXT
+        run: |
+          COUNT=$(find "dane_zrodlowe/Lab_2/06-05-2026 paliwa ciekłe/AVL indicom" -name "*.txt" | wc -l)
+          echo "AVL ciekłe TXT: ${COUNT}"
+          [ "$COUNT" -ge 10 ] || { echo "BŁĄD: za mało plików (${COUNT} < 10)" >&2; exit 1; }
+
+      - name: Analizator spalin ON+H2 — 5 plików odczytów
+        run: |
+          COUNT=$(find "dane_zrodlowe/Lab_2/27-05-2026 paliwa ciekłe+gazowe/Analizator - filmy" -name "ON H2*_odczyty.csv" | wc -l)
+          echo "Analizator ON+H2 odczyty: ${COUNT}"
+          [ "$COUNT" -ge 5 ] || { echo "BŁĄD: za mało plików (${COUNT} < 5)" >&2; exit 1; }
+
+      - name: Smoke test — regeneracja HTML
+        run: |
+          cp index.html index.html.orig
+          python3 _gen_porownanie_paliw.py
+          # generator pisze do porownanie_paliw.html, kopiujemy jako index.html
+          [ -f porownanie_paliw.html ] && mv porownanie_paliw.html index.html || true
+          SIZE=$(stat -c%s index.html)
+          echo "Po regeneracji index.html: ${SIZE} B"
+          [ "$SIZE" -ge 500000 ] || { echo "BŁĄD: wygenerowany HTML za mały" >&2; exit 1; }
+
+  # ── 2. Deploy GitHub Pages (tylko main) ─────────────────────────────────────
+  deploy:
+    name: Publikacja GitHub Pages
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Konfiguracja Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artefaktu Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy do GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

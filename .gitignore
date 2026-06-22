@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pdf
+*.docx
+*.xlsx
+*.jpg
+*.jpeg
+*.png
+*.MOV
+*.mov
+*.zip
+_watcher.py
