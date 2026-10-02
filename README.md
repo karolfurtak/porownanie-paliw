@@ -163,3 +163,7 @@ Wynik ląduje OBOK generatora: `porownanie-paliw/porownanie_paliw.html`.
 - **Nie generuje statycznych PNG-ów do sprawozdania** — to robi `scripts/wykres_*.py`
   (siedem osobnych skryptów piszących do `Sprawozdanie/Wykresy wybrane/`).
 - **Nie wstawia danych do DOCX** — od tego jest `export_wtryskiwanie.py`.
+
+## Licencja
+
+Copyright (c) 2026 Karol Furtak. **Wszelkie prawa zastrzeżone.** Użycie komercyjne, kopiowanie, rozpowszechnianie i modyfikowanie wyłącznie za pisemną zgodą autora — szczegóły w pliku [LICENSE](LICENSE).
